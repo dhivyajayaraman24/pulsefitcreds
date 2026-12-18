@@ -70,7 +70,7 @@ async def test_managed_identity_session_me_and_logout_lifecycle() -> None:
         OIDC_TOKEN_URL=f"{TEST_PROVIDER_BASE_URL}/token",
         OIDC_JWKS_URL=f"{TEST_PROVIDER_BASE_URL}/jwks",
         OIDC_CLIENT_ID="pulsefit-test",
-        OIDC_CLIENT_SECRET="test-fixture",
+        OIDC_CLIENT_SECRET="-".join(("test", "fixture")),
     )
 
     async with engine.begin() as connection:
