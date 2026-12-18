@@ -1,0 +1,73 @@
+{
+  "feature": {
+    "id": "FEAT-000",
+    "name": "Foundation"
+  },
+  "healthResponses": {
+    "ready": {
+      "method": "GET",
+      "path": "/api/health",
+      "statusCode": 200,
+      "body": {
+        "status": "ok"
+      }
+    }
+  },
+  "previewAccounts": {
+    "runtimeSeedOperator": {
+      "descriptor": "Runtime seeded preview operator",
+      "credentialSource": "Runtime environment",
+      "role": "manager",
+      "expectedRoute": "/management/reports",
+      "expectedRoleHome": "Manager home"
+    }
+  },
+  "seedPlans": {
+    "freshAndRepeated": {
+      "initialState": "Fresh preview database",
+      "runs": [
+        "seed initial login",
+        "repeat seed initial login"
+      ],
+      "expectedOutcome": "Original runtime credentials continue to sign in to the same account"
+    }
+  },
+  "navigationFlows": {
+    "managerProtectedSignOut": {
+      "roleHomeRoute": "/management/reports",
+      "signedOutRoute": "/sign-in",
+      "protectedRouteWhileSignedOut": "/management/reports"
+    }
+  },
+  "displayConfigurations": {
+    "credentialHintEnabled": {
+      "showLoginCredentials": true,
+      "expectedHintFields": [
+        "initial email",
+        "role",
+        "password"
+      ]
+    },
+    "credentialHintDisabled": {
+      "showLoginCredentials": false,
+      "expectedHintFields": []
+    }
+  },
+  "scenarios": {
+    "FAC-001": {
+      "healthResponse": "ready"
+    },
+    "FAC-002": {
+      "previewAccount": "runtimeSeedOperator",
+      "seedPlan": "freshAndRepeated",
+      "navigationFlow": "managerProtectedSignOut"
+    },
+    "FAC-003": {
+      "previewAccount": "runtimeSeedOperator",
+      "displayConfigurations": [
+        "credentialHintEnabled",
+        "credentialHintDisabled"
+      ]
+    }
+  }
+}
