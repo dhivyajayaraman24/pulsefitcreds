@@ -19,6 +19,7 @@ from api.db import (
     Account,
     AccountBranchGrant,
     AccountPassword,
+    AccountRole,
     AppSession,
     Branch,
     get_db,
@@ -84,6 +85,14 @@ class LogoutResponse(BaseModel):
     """Logout response."""
 
     signed_out: bool = Field(alias="signedOut")
+
+
+class InitialLoginResponse(BaseModel):
+    """Preview-only initial login credential disclosure."""
+
+    email: EmailStr
+    role: Literal["member", "desk", "trainer", "manager"]
+    password: str
 
 
 async def get_current_session(
@@ -282,12 +291,31 @@ async def callback(
 
 @router.get(
     "/auth/initial-login",
-    summary="Reject preview seed disclosure by default",
+    response_model=InitialLoginResponse,
+    summary="Return preview-only initial login credentials",
 )
-async def initial_login() -> None:
-    """Keep sample credential disclosure out of this backend task."""
+async def initial_login(
+    response: Response,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> InitialLoginResponse:
+    """Return configured seed credentials only in approved preview modes."""
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="Not found.",
+    response.headers["Cache-Control"] = "no-store"
+    if (
+        not settings.show_login_credentials
+        or settings.is_production
+        or not settings.is_preview_environment
+        or settings.seed_admin_email is None
+        or settings.seed_admin_password is None
+        or settings.seed_admin_role not in {role.value for role in AccountRole}
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found.",
+        )
+
+    return InitialLoginResponse(
+        email=settings.seed_admin_email,
+        role=settings.seed_admin_role,
+        password=settings.seed_admin_password.get_secret_value(),
     )
