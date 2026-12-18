@@ -13,13 +13,17 @@ export default [
       ecmaVersion: 'latest',
       globals: {
         AbortController: 'readonly',
+        beforeEach: 'readonly',
         document: 'readonly',
+        Event: 'readonly',
         expect: 'readonly',
         fetch: 'readonly',
+        localStorage: 'readonly',
         global: 'readonly',
         jest: 'readonly',
         module: 'readonly',
         test: 'readonly',
+        window: 'readonly',
       },
       parserOptions: {
         ecmaFeatures: {
@@ -35,6 +39,7 @@ export default [
     rules: {
       ...react.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
+      'react/prop-types': 'off',
       'react/react-in-jsx-scope': 'off',
     },
     settings: {
