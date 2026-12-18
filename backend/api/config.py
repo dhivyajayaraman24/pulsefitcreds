@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "preview", "acceptance", "production"]
@@ -13,7 +13,7 @@ Environment = Literal["development", "preview", "acceptance", "production"]
 def _preview_session_fallback() -> str:
     """Return the deterministic preview-only fallback signing key."""
 
-    return "-".join(("preview", "session", "secret", "change", "me"))
+    return "preview-session-secret-change-me"
 
 
 class Settings(BaseSettings):
@@ -42,6 +42,30 @@ class Settings(BaseSettings):
     preview_auth_enabled: bool = Field(
         default=True,
         alias="PREVIEW_AUTH_ENABLED",
+    )
+    seed_initial_login: bool = Field(
+        default=False,
+        alias="SEED_INITIAL_LOGIN",
+    )
+    seed_admin_email: str | None = Field(
+        default=None,
+        alias="SEED_ADMIN_EMAIL",
+    )
+    seed_admin_password: SecretStr | None = Field(
+        default=None,
+        alias="SEED_ADMIN_PASSWORD",
+    )
+    seed_admin_role: str | None = Field(
+        default=None,
+        alias="SEED_ADMIN_ROLE",
+    )
+    seed_admin_force_reset: bool = Field(
+        default=False,
+        alias="SEED_ADMIN_FORCE_RESET",
+    )
+    show_login_credentials: bool = Field(
+        default=False,
+        alias="SHOW_LOGIN_CREDENTIALS",
     )
     oidc_issuer: str | None = Field(default=None, alias="OIDC_ISSUER")
     oidc_authorization_url: str | None = Field(

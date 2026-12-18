@@ -277,14 +277,35 @@ def create_engine(settings: Settings | None = None) -> AsyncEngine:
     )
 
 
-engine = create_engine()
-AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+_engine: AsyncEngine | None = None
+_session_factory: async_sessionmaker[AsyncSession] | None = None
+
+
+def get_application_engine() -> AsyncEngine:
+    """Return the lazily initialized application database engine."""
+
+    global _engine
+    if _engine is None:
+        _engine = create_engine()
+    return _engine
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Return the lazily initialized application session factory."""
+
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = async_sessionmaker(
+            get_application_engine(),
+            expire_on_commit=False,
+        )
+    return _session_factory
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
     """Yield a request-scoped database session."""
 
-    async with AsyncSessionLocal() as session:
+    async with get_session_factory() as session:
         yield session
 
 
@@ -295,7 +316,7 @@ async def initialize_database() -> None:
     if settings.database_url or settings.is_production:
         return
 
-    async with engine.begin() as connection:
+    async with get_application_engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
 
 

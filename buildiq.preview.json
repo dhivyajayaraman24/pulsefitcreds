@@ -11,5 +11,11 @@
       "type": "react",
       "workdir": "frontend"
     }
-  ]
+  ],
+  "seed": {
+    "enabled": true,
+    "command": "python -m api.seed_demo_access",
+    "workdir": "backend",
+    "showLoginCredentials": true
+  }
 }
