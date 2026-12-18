@@ -231,7 +231,7 @@ async def run_seed(stderr: TextIO = sys.stderr) -> int:
         if exc.__cause__ is not None:
             stderr.write("Database rejected the transaction safely.\n")
         return 1
-    except SQLAlchemyError as exc:
+    except (OSError, SQLAlchemyError) as exc:
         _write_error(
             stderr,
             "database, migration, or permission error; verify migrations "

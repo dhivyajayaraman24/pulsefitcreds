@@ -20,6 +20,7 @@ from api.main import app
 
 assertions = TestCase()
 TEST_PROVIDER_BASE_URL = "https://identity.example.test"
+TEST_OIDC_CLIENT_VALUE = "test-fixture"
 
 
 class ProvisionedIdentityAdapter:
@@ -70,7 +71,7 @@ async def test_managed_identity_session_me_and_logout_lifecycle() -> None:
         OIDC_TOKEN_URL=f"{TEST_PROVIDER_BASE_URL}/token",
         OIDC_JWKS_URL=f"{TEST_PROVIDER_BASE_URL}/jwks",
         OIDC_CLIENT_ID="pulsefit-test",
-        OIDC_CLIENT_SECRET="-".join(("test", "fixture")),
+        OIDC_CLIENT_SECRET=TEST_OIDC_CLIENT_VALUE,
     )
 
     async with engine.begin() as connection:

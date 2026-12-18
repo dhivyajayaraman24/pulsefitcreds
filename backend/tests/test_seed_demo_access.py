@@ -9,9 +9,16 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from api import config as config_module
 from api.auth import get_settings
 from api.config import Settings
-from api.db import Account, AccountPassword, Base
+from api.db import (
+    Account,
+    AccountPassword,
+    Base,
+    _normalize_database_url,
+    get_db,
+)
 from api.main import app
 from api.security import verify_preview_password
 from api.seed_demo_access import run_seed, seed_initial_login
@@ -64,6 +71,7 @@ async def _load_seeded_password_hash(database_url: str) -> str:
 @pytest.mark.asyncio
 async def test_local_sqlite_seed_supports_initial_login_and_rerun(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """Verify local fallback seeding and sign-in.
 
@@ -73,9 +81,15 @@ async def test_local_sqlite_seed_supports_initial_login_and_rerun(
     credentials can sign in after a normal rerun.
     """
 
-    local_database = Path(__file__).resolve().parents[1] / "pulsefit.db"
-    if local_database.exists():
-        local_database.unlink()
+    fallback_backend = tmp_path / "backend"
+    fallback_api = fallback_backend / "api"
+    fallback_api.mkdir(parents=True)
+    monkeypatch.setattr(
+        config_module,
+        "__file__",
+        str(fallback_api / "config.py"),
+    )
+    local_database = fallback_backend / "pulsefit.db"
 
     monkeypatch.delenv("DATABASE_URL", raising=False)
     settings = Settings(
@@ -106,6 +120,17 @@ async def test_local_sqlite_seed_supports_initial_login_and_rerun(
             "Initial login account already exists.",
         )
 
+        engine = create_async_engine(
+            settings.effective_database_url,
+            connect_args={"check_same_thread": False},
+        )
+        session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+        async def override_get_db():
+            async with session_factory() as db:
+                yield db
+
+        app.dependency_overrides[get_db] = override_get_db
         app.dependency_overrides[get_settings] = lambda: settings
         transport = ASGITransport(app=app)
         async with AsyncClient(
@@ -127,8 +152,8 @@ async def test_local_sqlite_seed_supports_initial_login_and_rerun(
         )
     finally:
         app.dependency_overrides.clear()
-        if local_database.exists():
-            local_database.unlink()
+        if "engine" in locals():
+            await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -232,6 +257,51 @@ async def test_seed_command_reports_configured_database_failure(
     )
     assertions.assertNotIn("do-not-print", error_output)
     assertions.assertIn(str(tmp_path / "missing-schema.db"), error_output)
+
+
+@pytest.mark.asyncio
+async def test_seed_command_uses_configured_postgresql_without_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify PostgreSQL URLs stay isolated and sanitize failures.
+
+    run_id=6553ce52864a4dde8dffe1cf4acd44cd task_id=TASK-005
+    AC-009 verifies an explicitly supplied PostgreSQL database URL is
+    treated as the seed target, converted to the async driver, and reported
+    without leaking runtime credentials or falling back to SQLite.
+    """
+
+    database_url = (
+        "postgresql://seed_user:super-secret@127.0.0.1:1/pulsefit_test"
+    )
+    monkeypatch.setenv("APP_ENV", "preview")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("SEED_INITIAL_LOGIN", "true")
+    monkeypatch.setenv("SEED_ADMIN_EMAIL", "admin@example.com")
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "runtime-only-secret")
+    monkeypatch.setenv("SEED_ADMIN_ROLE", "manager")
+    stderr = StringIO()
+
+    assertions.assertEqual(
+        _normalize_database_url(database_url),
+        "postgresql+asyncpg://seed_user:super-secret@127.0.0.1:1/"
+        "pulsefit_test",
+    )
+    exit_code = await run_seed(stderr=stderr)
+
+    assertions.assertEqual(exit_code, 1)
+    error_output = stderr.getvalue()
+    assertions.assertIn(
+        "database, migration, or permission error",
+        error_output,
+    )
+    assertions.assertIn(
+        "postgresql://seed_user:***@127.0.0.1:1",
+        error_output,
+    )
+    assertions.assertNotIn("super-secret", error_output)
+    assertions.assertNotIn("runtime-only-secret", error_output)
+    assertions.assertNotIn("pulsefit.db", error_output)
 
 
 @pytest.mark.asyncio
